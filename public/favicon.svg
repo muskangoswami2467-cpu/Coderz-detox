@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="core" cx="50%" cy="50%" r="54%">
+      <stop offset="0%" stop-color="#ff2b3a" stop-opacity="0.72" />
+      <stop offset="55%" stop-color="#8e0812" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#060608" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="bladeA" x1="16" y1="16" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="45%" stop-color="#d5d7dc" />
+      <stop offset="100%" stop-color="#ff2230" />
+    </linearGradient>
+    <linearGradient id="bladeB" x1="112" y1="16" x2="16" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff3b4a" />
+      <stop offset="52%" stop-color="#f4f4f6" />
+      <stop offset="100%" stop-color="#8f94a0" />
+    </linearGradient>
+  </defs>
+
+  <rect width="128" height="128" rx="22" fill="#060608" />
+  <rect x="4" y="4" width="120" height="120" rx="19" stroke="#ff2230" stroke-opacity="0.75" stroke-width="3" />
+  <circle cx="64" cy="64" r="56" fill="url(#core)" />
+  <circle cx="64" cy="64" r="44" stroke="#ffffff" stroke-opacity="0.16" stroke-width="2" />
+
+  <path d="M26 24 L42 24 L102 104 L86 104 Z" fill="url(#bladeA)" />
+  <path d="M102 24 L86 24 L26 104 L42 104 Z" fill="url(#bladeB)" />
+
+  <polygon points="64,46 72,64 64,82 56,64" fill="#060608" stroke="#ff2b3a" stroke-width="2.5" />
+  <circle cx="64" cy="64" r="4" fill="#ff3b4a" />
+</svg>

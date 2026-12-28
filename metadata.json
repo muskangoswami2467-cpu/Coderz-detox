@@ -1,0 +1,6 @@
+{
+  "name": "Coder Gaurav Goswami — Neon Compiler & AI Studio",
+  "description": "Multi-language code compiler, live runner, and AI coding studio by Coder Gaurav Goswami featuring 56+ colorful neon themes and a crimson-black tactical interface.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
