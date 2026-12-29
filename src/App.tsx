@@ -10,8 +10,6 @@ import {
   Share2,
   Settings,
   Palette,
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
   ChevronUp,
   Monitor,
@@ -25,6 +23,8 @@ import {
   Code2,
   BookOpen,
   User,
+  Image as ImageIcon,
+  Music,
 } from 'lucide-react';
 import {
   COMPILER_THEMES,
@@ -52,29 +52,31 @@ import { buildPreviewHtml, type ConsoleEntry } from './utils/browserRunner';
 import { runPythonWithPyodide } from './utils/pyodideRunner';
 import { CodeEditor, type NeonGlowLevel } from './components/CodeEditor';
 import { AiAssistantPanel } from './components/AiAssistantPanel';
-import { ThemeGallery } from './components/ThemeGallery';
+import { FreeArtGenerator } from './components/FreeArtGenerator';
+import { FreeMusicSynth } from './components/FreeMusicSynth';
+import { ThemePickerPopup } from './components/ThemePickerPopup';
 import { LanguagesSection } from './components/LanguagesSection';
 import { SnippetsSection } from './components/SnippetsSection';
 import { NotesCenter } from './components/NotesCenter';
 import { CreatorSection } from './components/CreatorSection';
 import { SettingsModal } from './components/SettingsModal';
 import { WelcomeIntro } from './components/WelcomeIntro';
-import { ReferenceArt } from './components/ReferenceArt';
+import { ReferenceArt, BannerVoidText } from './components/ReferenceArt';
 
-type AppView = 'playground' | 'notes' | 'creator';
+type AppView = 'playground' | 'ai' | 'art' | 'music' | 'notes' | 'creator';
 type RunnerMode = 'web' | 'python' | 'multi';
 type WebTab = 'html' | 'css' | 'js';
-type MobileTab = 'code' | 'output' | 'ai' | 'notes' | 'creator';
+type MobileTab = 'code' | 'output' | 'ai' | 'art' | 'music' | 'notes' | 'creator';
 
 const STORAGE_THEME_KEY = 'cgg_studio_theme_v1';
 const STORAGE_GLOW_KEY = 'cgg_studio_glow_v1';
-const STORAGE_AUTOSAVE_KEY = 'cgg_studio_draft_v2';
+const STORAGE_AUTOSAVE_KEY = 'xman_studio_draft_v3';
 const STORAGE_INTRO_KEY = 'cgg_intro_seen_v3';
 
 const WEB_TEMPLATES = {
   neonHero: {
     label: 'Neon Hero Card',
-    html: `<div class="card">\n  <div class="kicker">Neon Web Mode</div>\n  <h1>Coder Gaurav Goswami</h1>\n  <p>Edit HTML, CSS, and JS tabs separately and preview changes live with console logs below.</p>\n  <button id="surgeBtn">Trigger Surge</button>\n  <div id="status">Surges: 0</div>\n</div>`,
+    html: `<div class="card">\n  <div class="kicker">Neon Web Mode</div>\n  <h1>X Man Code Studio</h1>\n  <p>Edit HTML, CSS, and JS tabs separately and preview changes live with console logs below.</p>\n  <button id="surgeBtn">Trigger Surge</button>\n  <div id="status">Surges: 0</div>\n</div>`,
     css: `* { box-sizing: border-box; margin: 0; padding: 0; }\nbody {\n  min-height: 100vh;\n  display: grid;\n  place-items: center;\n  background: radial-gradient(circle at 50% 35%, #260509, #060608 70%);\n  color: #f5f5f7;\n  font-family: system-ui, sans-serif;\n  padding: 20px;\n}\n.card {\n  width: min(440px, 100%);\n  padding: 36px 28px;\n  background: rgba(12, 12, 16, 0.94);\n  border: 1px solid #ff1f2d;\n  box-shadow: 0 0 36px rgba(224, 17, 31, 0.42);\n  text-align: center;\n}\n.kicker {\n  font-size: 11px;\n  letter-spacing: 0.24em;\n  text-transform: uppercase;\n  color: #ff4455;\n  margin-bottom: 10px;\n}\nh1 {\n  font-size: 26px;\n  text-transform: uppercase;\n  letter-spacing: 0.08em;\n  text-shadow: 0 0 18px rgba(255, 31, 45, 0.7);\n  margin-bottom: 12px;\n}\np { color: #b4b7c2; font-size: 14px; line-height: 1.6; margin-bottom: 24px; }\nbutton {\n  padding: 12px 26px;\n  background: #09090c;\n  color: #fff;\n  border: 1px solid #fff;\n  font-weight: 700;\n  letter-spacing: 0.14em;\n  text-transform: uppercase;\n  cursor: pointer;\n  transition: all 0.2s ease;\n}\nbutton:hover {\n  background: #e0111f;\n  border-color: #ff2b3a;\n  box-shadow: 0 0 24px rgba(255, 31, 45, 0.7);\n}\n#status { margin-top: 16px; font-family: monospace; font-size: 13px; color: #4dffb8; }`,
     js: `let count = 0;\nconst colors = ['#ff1f2d', '#00f0ff', '#4dffb8', '#ffd84d', '#c77dff'];\ndocument.getElementById('surgeBtn').addEventListener('click', () => {\n  count++;\n  const c = colors[count % colors.length];\n  const card = document.querySelector('.card');\n  card.style.borderColor = c;\n  card.style.boxShadow = '0 0 40px ' + c + '66';\n  const status = document.getElementById('status');\n  status.style.color = c;\n  status.textContent = 'Surges: ' + count;\n  console.log('Surge #' + count + ' -> ' + c);\n});`,
   },
@@ -89,7 +91,7 @@ const WEB_TEMPLATES = {
 const PYTHON_TEMPLATES = {
   diamond: {
     label: 'Diamond & Primes',
-    code: `# Coder Gaurav Goswami - Python (Pyodide Ready)\nowner = "Coder Gaurav Goswami"\n\ndef find_primes(limit):\n    primes = []\n    for num in range(2, limit + 1):\n        if all(num % p != 0 for p in primes if p * p <= num):\n            primes.append(num)\n    return primes\n\nprint(f"=== {owner.upper()} ===")\nfor i in range(1, 5):\n    print(" " * (4 - i) + "◆ " * i)\nfor i in range(3, 0, -1):\n    print(" " * (4 - i) + "◆ " * i)\n\nprimes = find_primes(50)\nprint(f"\\nFound {len(primes)} primes up to 50:")\nprint(" -> ".join(map(str, primes)))`,
+    code: `# X Man Online Code Editor - Python (Pyodide Ready)\nstudio = "X Man Code Studio"\n\ndef find_primes(limit):\n    primes = []\n    for num in range(2, limit + 1):\n        if all(num % p != 0 for p in primes if p * p <= num):\n            primes.append(num)\n    return primes\n\nprint(f"=== {studio.upper()} ===")\nfor i in range(1, 5):\n    print(" " * (4 - i) + "◆ " * i)\nfor i in range(3, 0, -1):\n    print(" " * (4 - i) + "◆ " * i)\n\nprimes = find_primes(50)\nprint(f"\\nFound {len(primes)} primes up to 50:")\nprint(" -> ".join(map(str, primes)))`,
   },
   interactive: {
     label: 'Interactive input()',
@@ -126,6 +128,7 @@ export default function App() {
   const [mobileTab, setMobileTab] = useState<MobileTab>('code');
   const [showIntro, setShowIntro] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [themePickerOpen, setThemePickerOpen] = useState(false);
 
   // Runner mode & code buffers
   const [runnerMode, setRunnerMode] = useState<RunnerMode>('web');
@@ -160,10 +163,8 @@ export default function App() {
     }
     return 'vivid';
   });
-  const [fontSize, setFontSize] = useState(14);
   const [wordWrap, setWordWrap] = useState(false);
   const [autoSave, setAutoSave] = useState(true);
-  const [aiOpen, setAiOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -181,6 +182,7 @@ export default function App() {
   const [runDurationMs, setRunDurationMs] = useState<number | null>(null);
   const [isRunning, setIsRunning] = useState(false);
   const [pyLoadingMsg, setPyLoadingMsg] = useState('');
+  const [runFxKey, setRunFxKey] = useState(0);
   const runNonceRef = useRef(0);
 
   // Custom Python input() modal state
@@ -323,24 +325,59 @@ export default function App() {
   }, []);
 
   const combineWebBundle = useCallback(
-    (files = webFiles) => `<!doctype html>
+    (files = webFiles) => {
+      const htmlRaw = files.html || '';
+      const cssRaw = (files.css || '').trim();
+      const jsRaw = (files.js || '').trim();
+      const safeJsTag = jsRaw
+        ? `<script>
+(function() {
+  const run = () => {
+    try {
+      ${jsRaw}
+    } catch (err) {
+      console.error(err && err.message ? err.name + ': ' + err.message : String(err));
+    }
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', run);
+  } else {
+    run();
+  }
+})();
+</script>`
+        : '';
+
+      const isFullDoc = /<!doctype|<html[\s>]/i.test(htmlRaw);
+      if (isFullDoc) {
+        let out = htmlRaw;
+        if (cssRaw) {
+          const styleTag = `<style>${cssRaw}</style>`;
+          out = /<\/head>/i.test(out)
+            ? out.replace(/<\/head>/i, `${styleTag}\n</head>`)
+            : `${styleTag}\n${out}`;
+        }
+        if (safeJsTag) {
+          out = /<\/body>/i.test(out)
+            ? out.replace(/<\/body>/i, `${safeJsTag}\n</body>`)
+            : `${out}\n${safeJsTag}`;
+        }
+        return out;
+      }
+
+      return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<style>${files.css}</style>
+<style>${cssRaw}</style>
 </head>
 <body>
-${files.html}
-<script>
-try {
-${files.js}
-} catch (err) {
-  console.error(err && err.stack ? err.stack : String(err));
-}
-</script>
+${htmlRaw}
+${safeJsTag}
 </body>
-</html>`,
+</html>`;
+    },
     [webFiles]
   );
 
@@ -394,6 +431,7 @@ ${files.js}
       setRunDurationMs(null);
       setPyLoadingMsg('');
       setMobileTab('output');
+      setRunFxKey((k) => k + 1);
 
       if (mode === 'web') {
         const doc = buildPreviewHtml(
@@ -510,7 +548,7 @@ ${files.js}
 
   const handleDownload = (targetCode = activeCode, targetLang = activeEditorLanguage, customName?: string) => {
     const cfg = getLanguageConfig(targetLang);
-    const safeName = (customName || `gaurav-goswami-${cfg.id}`)
+    const safeName = (customName || `x-man-${cfg.id}`)
       .toLowerCase()
       .replace(/[^a-z0-9-_]+/g, '-');
     const blob = new Blob([targetCode], { type: 'text/plain;charset=utf-8' });
@@ -548,7 +586,10 @@ ${files.js}
     setMobileTab('code');
 
     if (l === 'html' || l === 'htm') {
-      const next = { ...webFiles, html: newCode };
+      const isFullDoc = /<!doctype|<html[\s>]/i.test(newCode);
+      const next = isFullDoc
+        ? { html: newCode, css: '', js: '' }
+        : { ...webFiles, html: newCode };
       setRunnerMode('web');
       setWebTab('html');
       setWebFiles(next);
@@ -608,22 +649,20 @@ ${files.js}
     }, 50);
   };
 
-  const cycleTheme = (dir: 1 | -1) => {
-    const idx = COMPILER_THEMES.findIndex((t) => t.id === activeTheme.id);
-    const next = COMPILER_THEMES[(idx + dir + COMPILER_THEMES.length) % COMPILER_THEMES.length];
-    setThemeId(next.id);
-    showToast(`Theme: ${next.name}`);
+  const navigateView = (nextView: AppView) => {
+    setView(nextView);
+    if (nextView === 'playground') setMobileTab('code');
+    else setMobileTab(nextView);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSwitchMobileTab = (tab: MobileTab) => {
     setMobileTab(tab);
-    if (tab === 'notes') {
-      setView('notes');
-    } else if (tab === 'creator') {
-      setView('creator');
-    } else {
+    if (tab === 'code' || tab === 'output') {
       setView('playground');
-      if (tab === 'ai') setAiOpen(true);
+    } else {
+      setView(tab);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
@@ -643,37 +682,31 @@ ${files.js}
             }}
             className="font-display text-sm sm:text-base font-black tracking-[0.14em] uppercase chrome-text whitespace-nowrap shrink-0"
           >
-            Gaurav Goswami
+            X Man Studio
           </button>
 
-          <nav className="hidden md:flex items-center gap-6 text-xs font-display font-semibold tracking-[0.12em] uppercase">
-            <button
-              type="button"
-              onClick={() => setView('playground')}
-              className={`transition-colors whitespace-nowrap shrink-0 ${
-                view === 'playground' ? 'text-[#ff2b3a]' : 'text-[#c7cad3] hover:text-white'
-              }`}
-            >
-              Playground
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('notes')}
-              className={`transition-colors whitespace-nowrap shrink-0 ${
-                view === 'notes' ? 'text-[#ff2b3a]' : 'text-[#c7cad3] hover:text-white'
-              }`}
-            >
-              Notes Center
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('creator')}
-              className={`transition-colors whitespace-nowrap shrink-0 ${
-                view === 'creator' ? 'text-[#ff2b3a]' : 'text-[#c7cad3] hover:text-white'
-              }`}
-            >
-              Creator
-            </button>
+          <nav className="hidden md:flex items-center gap-5 text-xs font-display font-semibold tracking-[0.11em] uppercase">
+            {(
+              [
+                { id: 'playground', label: 'Playground' },
+                { id: 'ai', label: 'AI Chat' },
+                { id: 'art', label: 'Art Studio' },
+                { id: 'music', label: 'Beat Synth' },
+                { id: 'notes', label: 'Notes' },
+                { id: 'creator', label: 'About' },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigateView(item.id)}
+                className={`transition-colors whitespace-nowrap shrink-0 ${
+                  view === item.id ? 'text-[#ff2b3a]' : 'text-[#c7cad3] hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -717,27 +750,29 @@ ${files.js}
         </div>
       </header>
 
-      {/* Mobile Toggle Tabs (zero horizontal overflow) */}
-      <div className="md:hidden sticky top-16 z-30 border-b border-white/15 bg-[#09090d] grid grid-cols-5">
+      {/* Mobile Navigation Tabs (scrollable, crisp sizing) */}
+      <div className="md:hidden sticky top-16 z-30 border-b border-white/15 bg-[#09090d] flex items-stretch overflow-x-auto no-scrollbar">
         {(
           [
             { id: 'code', label: 'Code', icon: Code2 },
             { id: 'output', label: 'Output', icon: Terminal },
             { id: 'ai', label: 'AI Chat', icon: Bot },
+            { id: 'art', label: 'Art', icon: ImageIcon },
+            { id: 'music', label: 'Music', icon: Music },
             { id: 'notes', label: 'Notes', icon: BookOpen },
-            { id: 'creator', label: 'Creator', icon: User },
+            { id: 'creator', label: 'About', icon: User },
           ] as const
         ).map(({ id, label, icon: Icon }) => {
           const active =
-            (id === 'notes' && view === 'notes') ||
-            (id === 'creator' && view === 'creator') ||
-            (view === 'playground' && mobileTab === id);
+            id === 'code' || id === 'output'
+              ? view === 'playground' && mobileTab === id
+              : view === id;
           return (
             <button
               key={id}
               type="button"
               onClick={() => handleSwitchMobileTab(id)}
-              className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-display font-bold uppercase tracking-wide border-b-2 transition-colors ${
+              className={`flex-1 min-w-[62px] flex flex-col items-center justify-center gap-0.5 py-2 px-2 text-[10px] font-display font-bold uppercase tracking-wide border-b-2 whitespace-nowrap shrink-0 transition-colors ${
                 active
                   ? 'border-[#ff1f2d] text-white bg-[#1a090d]'
                   : 'border-transparent text-[#989ca8]'
@@ -784,9 +819,29 @@ ${files.js}
             onSendCodeToEditor={(c, lang) => handleRouteCodeToEditor(c, lang, false)}
             onToast={showToast}
           />
+        ) : view === 'ai' ? (
+          <AiAssistantPanel
+            code={activeCode}
+            language={activeEditorLanguage}
+            theme={activeTheme}
+            onApplyCode={handleRouteCodeToEditor}
+            onBackToPlayground={() => navigateView('playground')}
+            onOpenArt={() => navigateView('art')}
+            onOpenMusic={() => navigateView('music')}
+          />
+        ) : view === 'art' ? (
+          <FreeArtGenerator
+            theme={activeTheme}
+            onBackToPlayground={() => navigateView('playground')}
+          />
+        ) : view === 'music' ? (
+          <FreeMusicSynth
+            theme={activeTheme}
+            onBackToPlayground={() => navigateView('playground')}
+          />
         ) : view === 'creator' ? (
           <CreatorSection
-            onBackToPlayground={() => setView('playground')}
+            onBackToPlayground={() => navigateView('playground')}
             onReplayIntro={() => setShowIntro(true)}
             onShareLink={() => void handleShareLink()}
             onToast={showToast}
@@ -798,7 +853,7 @@ ${files.js}
               <div className="max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-12 items-stretch min-h-[250px] lg:min-h-[300px]">
                 <div className="relative z-10 lg:col-span-6 flex flex-col justify-center px-4 sm:px-8 lg:pl-12 py-8">
                   <div className="text-xs font-semibold tracking-[0.18em] uppercase text-[#ff3b4a] mb-2">
-                    Coder Gaurav Goswami · AI Code Studio
+                    X Man · Online Code Editor &amp; Compiler
                   </div>
                   <h1
                     className="font-display text-2xl sm:text-4xl lg:text-5xl font-black uppercase tracking-[0.06em] leading-[1.08] chrome-text mb-3"
@@ -825,6 +880,11 @@ ${files.js}
 
                 <div className="relative lg:col-span-6 min-h-[210px] lg:min-h-full bg-black overflow-hidden">
                   <ReferenceArt panel="hero" />
+                  <BannerVoidText
+                    side="left"
+                    eyebrow="Studio Live"
+                    phrases={['X Man Studio', '56+ Themes', '14 Languages', 'Build & Run']}
+                  />
                   <div
                     className="absolute inset-0 pointer-events-none"
                     style={{
@@ -898,49 +958,10 @@ ${files.js}
                         ))}
                       </select>
                     )}
-
-                    {/* Theme cycle */}
-                    <div className="hidden sm:flex items-center border border-white/20 bg-[#08080b]">
-                      <button
-                        type="button"
-                        onClick={() => cycleTheme(-1)}
-                        aria-label="Previous theme"
-                        className="p-1.5 text-[#a8abb6] hover:text-white"
-                      >
-                        <ChevronLeft className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="px-2 text-[11px] font-semibold text-white max-w-[130px] truncate">
-                        {activeTheme.name}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => cycleTheme(1)}
-                        aria-label="Next theme"
-                        className="p-1.5 text-[#a8abb6] hover:text-white"
-                      >
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
                   </div>
 
                   {/* Action Buttons */}
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setFontSize((s) => Math.max(11, s - 1))}
-                      title="Decrease font size"
-                      className="px-2 py-1.5 border border-white/15 bg-[#08080b] text-[11px] font-mono-code text-[#d0d3dc] hover:text-white"
-                    >
-                      A-
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFontSize((s) => Math.min(22, s + 1))}
-                      title="Increase font size"
-                      className="px-2 py-1.5 border border-white/15 bg-[#08080b] text-[11px] font-mono-code text-[#d0d3dc] hover:text-white"
-                    >
-                      A+
-                    </button>
                     <button
                       type="button"
                       onClick={() => setWordWrap((w) => !w)}
@@ -1000,16 +1021,11 @@ ${files.js}
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setAiOpen((v) => !v);
-                        setMobileTab('ai');
-                      }}
-                      className={`btn-ref-bar px-3 py-1.5 text-[11px] whitespace-nowrap ${
-                        aiOpen ? '!bg-[#e0111f] !border-[#ff3b47]' : ''
-                      }`}
+                      onClick={() => navigateView('ai')}
+                      className="btn-ref-bar px-3 py-1.5 text-[11px] whitespace-nowrap"
                     >
                       <Bot className="w-3.5 h-3.5" />
-                      AI
+                      AI Chat
                     </button>
                   </div>
                 </div>
@@ -1104,10 +1120,14 @@ ${files.js}
                       </select>
                     )}
 
-                    <a href="#themes" className="hidden sm:inline-flex items-center gap-1 hover:text-white">
+                    <button
+                      type="button"
+                      onClick={() => setThemePickerOpen(true)}
+                      className="hidden sm:inline-flex items-center gap-1 hover:text-white"
+                    >
                       <Palette className="w-3 h-3" />
-                      56 Themes
-                    </a>
+                      {COMPILER_THEMES.length} Themes
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -1149,7 +1169,7 @@ ${files.js}
                       onChange={setActiveCode}
                       language={activeEditorLanguage}
                       theme={activeTheme}
-                      fontSize={fontSize}
+                      fontSize={14}
                       wordWrap={wordWrap}
                       glowLevel={glowLevel}
                       onRunShortcut={() => void handleRun()}
@@ -1158,10 +1178,42 @@ ${files.js}
 
                   {/* Output / Preview / Terminal Pane */}
                   <div
-                    className={`flex-1 flex flex-col min-w-0 border-t lg:border-t-0 lg:border-l border-white/15 bg-[#07070a] ${
+                    className={`relative flex-1 flex flex-col min-w-0 border-t lg:border-t-0 lg:border-l border-white/15 bg-[#07070a] overflow-hidden ${
                       mobileTab === 'output' || previewFullscreen ? 'flex' : 'hidden md:flex'
                     }`}
                   >
+                    {/* X-Man Lightning Slash Run Effect */}
+                    {runFxKey > 0 && (
+                      <div
+                        key={`runfx-${runFxKey}`}
+                        className="absolute inset-0 z-20 pointer-events-none overflow-hidden animate-xman-run-border"
+                      >
+                        <div
+                          className="absolute inset-0 animate-xman-run-flash"
+                          style={{
+                            background:
+                              'radial-gradient(circle at 50% 45%, rgba(255,43,58,0.28) 0%, rgba(0,240,255,0.14) 38%, transparent 72%)',
+                          }}
+                        />
+                        <div
+                          className="absolute top-1/2 left-[-30%] w-[160%] h-[3px] -translate-y-1/2 animate-xman-run-slash-a"
+                          style={{
+                            background:
+                              'linear-gradient(90deg, transparent 0%, #ff1f2d 28%, #ffffff 50%, #ff1f2d 72%, transparent 100%)',
+                            boxShadow: '0 0 18px #ff1f2d, 0 0 32px #ffffff',
+                          }}
+                        />
+                        <div
+                          className="absolute top-1/2 left-[-30%] w-[160%] h-[2px] -translate-y-1/2 animate-xman-run-slash-b"
+                          style={{
+                            background:
+                              'linear-gradient(90deg, transparent 0%, #00f0ff 28%, #ffffff 50%, #ff1f2d 72%, transparent 100%)',
+                            boxShadow: '0 0 16px #00f0ff, 0 0 28px #ffffff',
+                          }}
+                        />
+                      </div>
+                    )}
+
                     {/* Output Bar */}
                     <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-white/10 bg-[#0c0c12]">
                       <div className="flex items-center gap-2 text-[11px] font-display font-bold uppercase tracking-wider text-white">
@@ -1328,35 +1380,9 @@ ${files.js}
                     </div>
                   </div>
 
-                  {/* AI Assistant Drawer */}
-                  {(aiOpen || mobileTab === 'ai') && !previewFullscreen && (
-                    <div className={`${mobileTab === 'ai' ? 'flex' : 'hidden md:flex'} w-full lg:w-auto`}>
-                      <AiAssistantPanel
-                        code={activeCode}
-                        language={activeEditorLanguage}
-                        theme={activeTheme}
-                        onApplyCode={handleRouteCodeToEditor}
-                        onOpenCreator={() => setView('creator')}
-                        onClose={() => {
-                          setAiOpen(false);
-                          if (mobileTab === 'ai') setMobileTab('code');
-                        }}
-                      />
-                    </div>
-                  )}
                 </div>
               </div>
             </section>
-
-            {/* 56 Neon Themes Gallery */}
-            <ThemeGallery
-              activeThemeId={activeTheme.id}
-              onSelectTheme={(t) => {
-                setThemeId(t.id);
-                showToast(`Theme switched to ${t.name}`);
-                document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-            />
 
             {/* 14 Languages Hub */}
             <LanguagesSection
@@ -1390,23 +1416,32 @@ ${files.js}
             </div>
             <div>
               <div className="font-display text-sm font-extrabold uppercase tracking-[0.12em] text-white">
-                Coder Gaurav Goswami
+                X Man Code Studio
               </div>
               <div className="text-xs text-[#9094a1]">
-                AI Code Playground · Notes Center · 56 Neon Themes
+                Online Code Editor &amp; Compiler · 56 Neon Themes
               </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-5 text-xs font-display uppercase tracking-wider text-[#b5b8c4]">
-            <button type="button" onClick={() => setView('playground')} className="hover:text-[#ff2b3a]">
+            <button type="button" onClick={() => navigateView('playground')} className="hover:text-[#ff2b3a]">
               Playground
             </button>
-            <button type="button" onClick={() => setView('notes')} className="hover:text-[#ff2b3a]">
-              Notes Center
+            <button type="button" onClick={() => navigateView('ai')} className="hover:text-[#ff2b3a]">
+              AI Chat
             </button>
-            <button type="button" onClick={() => setView('creator')} className="hover:text-[#ff2b3a]">
-              Creator
+            <button type="button" onClick={() => navigateView('art')} className="hover:text-[#ff2b3a]">
+              Art Studio
+            </button>
+            <button type="button" onClick={() => navigateView('music')} className="hover:text-[#ff2b3a]">
+              Beat Synth
+            </button>
+            <button type="button" onClick={() => navigateView('notes')} className="hover:text-[#ff2b3a]">
+              Notes
+            </button>
+            <button type="button" onClick={() => navigateView('creator')} className="hover:text-[#ff2b3a]">
+              About
             </button>
             <button type="button" onClick={() => setShowIntro(true)} className="hover:text-[#ff2b3a]">
               Replay Intro
@@ -1463,8 +1498,6 @@ ${files.js}
       {/* Settings Modal */}
       {settingsOpen && (
         <SettingsModal
-          fontSize={fontSize}
-          onFontSizeChange={setFontSize}
           glowLevel={glowLevel}
           onGlowChange={setGlowLevel}
           wordWrap={wordWrap}
@@ -1484,6 +1517,17 @@ ${files.js}
           onClose={() => setSettingsOpen(false)}
         />
       )}
+
+      {/* Floating Side Theme Picker Popup */}
+      <ThemePickerPopup
+        activeTheme={activeTheme}
+        open={themePickerOpen}
+        onOpenChange={setThemePickerOpen}
+        onSelectTheme={(t) => {
+          setThemeId(t.id);
+          showToast(`Theme: ${t.name}`);
+        }}
+      />
 
       {/* Toast Notification */}
       {toast && (

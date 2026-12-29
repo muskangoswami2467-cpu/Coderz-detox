@@ -78,42 +78,6 @@ function getAiClient(): GoogleGenAI | null {
   });
 }
 
-// Dedicated v1beta client for Gemini 3.8 TTS (SDK 3.0+ defaults to v1 where TTS is unavailable)
-const audioAi = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  apiVersion: 'v1beta',
-  httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-});
-
-const VOICE_SCRIPTS: Record<'welcome' | 'owner', Record<'en' | 'hi', { lang: string; text: string; style: string }>> = {
-  welcome: {
-    en: {
-      lang: 'en-IN',
-      text: "Welcome to Coder Gaurav Goswami's Neon Code Studio. Systems online. Ready to code, compile, and build with AI.",
-      style: 'Deep, heroic, commanding cinematic mentor voice, crisp dramatic pacing, inspiring and powerful',
-    },
-    hi: {
-      lang: 'hi-IN',
-      text: 'कोडर गौरव गोस्वामी के नियॉन कोड स्टूडियो में आपका स्वागत है। सभी सिस्टम ऑनलाइन हैं। चलिए कोड लिखते हैं और एआई के साथ शानदार चीज़ें बनाते हैं।',
-      style: 'Deep, resonant, fluent heroic Hindi male voice with crisp natural pronunciation, confident cinematic mentor tone',
-    },
-  },
-  owner: {
-    en: {
-      lang: 'en-IN',
-      text: 'Meet Coder Gaurav Goswami — Student Developer, AI Playground Architect, and Web Builder crafting fast neon coding studios and smart study workflows.',
-      style: 'Deep, confident, heroic cinematic narrator introducing a talented young creator',
-    },
-    hi: {
-      lang: 'hi-IN',
-      text: 'मिलिए कोडर गौरव गोस्वामी से — स्टूडेंट डेवलपर, एआई प्लेग्राउंड आर्किटेक्ट, और वेब बिल्डर, जो तेज़ नियॉन कोडिंग टूल्स और स्मार्ट स्टडी वर्कफ़्लो बनाते हैं।',
-      style: 'Deep, fluent, heroic Hindi male voice with natural warm pronunciation introducing the website creator',
-    },
-  },
-};
-
-const voiceAudioCache = new Map<string, string>();
-
 function mapGeminiError(err: unknown): { status: number; message: string } {
   const raw = err instanceof Error ? err.message : String(err);
   if (raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID') || raw.includes('401') || raw.includes('403')) {
@@ -452,74 +416,15 @@ app.post('/api/ai-notes', async (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/welcome-voice', async (req: Request, res: Response) => {
-  if (!checkRateLimit(req)) {
-    res.status(429).json({ error: 'Too many audio requests. Please wait a moment.' });
+app.get('/api/download-site', (_req: Request, res: Response) => {
+  const singleFile = path.resolve(__dirname, 'netlify-singlefile', 'index.html');
+  if (!fs.existsSync(singleFile)) {
+    res.status(404).json({ error: 'Single-file build is not ready yet. Run build first.' });
     return;
   }
-
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    res.status(503).json({ error: 'Voice service requires GEMINI_API_KEY in Settings > Secrets.' });
-    return;
-  }
-
-  const body = req.body as Record<string, unknown> | undefined;
-  const lang: 'en' | 'hi' = body?.lang === 'hi' ? 'hi' : 'en';
-  const context: 'welcome' | 'owner' = body?.context === 'owner' ? 'owner' : 'welcome';
-  const cacheKey = `${context}:${lang}`;
-
-  const cached = voiceAudioCache.get(cacheKey);
-  if (cached) {
-    res.json({ audioBase64: cached, mimeType: 'audio/wav', cached: true });
-    return;
-  }
-
-  const script = VOICE_SCRIPTS[context][lang];
-
-  try {
-    const interaction = await audioAi.interactions.create({
-      model: 'gemini-3.8-flash-lite-tts',
-      input: [
-        {
-          type: 'text',
-          text: script.text,
-          annotations: [
-            {
-              type: 'speech_metadata',
-              style: script.style,
-            },
-          ],
-        },
-      ],
-      response_format: { type: 'audio' },
-      generation_config: {
-        speech_config: [
-          {
-            language: script.lang,
-            voice: 'Fenrir',
-          },
-        ],
-      },
-      store: false,
-    });
-
-    const audio = interaction.output_audio;
-    if (!audio?.data) {
-      res.status(502).json({ error: 'Voice generation returned empty audio.' });
-      return;
-    }
-
-    voiceAudioCache.set(cacheKey, audio.data);
-    res.json({
-      audioBase64: audio.data,
-      mimeType: audio.mime_type || 'audio/wav',
-      cached: false,
-    });
-  } catch (err) {
-    const mapped = mapGeminiError(err);
-    res.status(mapped.status).json({ error: mapped.message });
-  }
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="index.html"');
+  res.sendFile(singleFile);
 });
 
 async function startServer() {

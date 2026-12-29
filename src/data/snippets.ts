@@ -8,14 +8,14 @@ export interface SavedSnippet {
   updatedAt: string;
 }
 
-const STORAGE_KEY = 'cgg_studio_snippets_v1';
+const STORAGE_KEY = 'xman_studio_snippets_v2';
 
 export const DEFAULT_SNIPPETS: SavedSnippet[] = [
   {
     id: 'snip-neon-card',
     title: 'Crimson Neon Glow Card',
     language: 'html',
-    updatedAt: '2026-12-27',
+    updatedAt: '2026-12-28',
     code: `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -32,7 +32,7 @@ export const DEFAULT_SNIPPETS: SavedSnippet[] = [
   </style>
 </head>
 <body>
-  <div class="box">Gaurav Goswami · Neon Ready</div>
+  <div class="box">X Man Studio · Neon Ready</div>
 </body>
 </html>`,
   },
@@ -40,14 +40,14 @@ export const DEFAULT_SNIPPETS: SavedSnippet[] = [
     id: 'snip-java-matrix',
     title: 'Java Array Reverse & Max',
     language: 'java',
-    updatedAt: '2026-12-27',
+    updatedAt: '2026-12-28',
     code: `import java.util.*;
 
 public class Main {
     public static void main(String[] args) {
         int[] arr = {14, 92, 37, 68, 55};
         int max = Arrays.stream(arr).max().getAsInt();
-        System.out.println("Coder Gaurav Goswami - Java");
+        System.out.println("X Man Studio - Java");
         System.out.println("Array: " + Arrays.toString(arr));
         System.out.println("Max Value: " + max);
     }
@@ -57,8 +57,8 @@ public class Main {
     id: 'snip-py-heart',
     title: 'Python Star Pyramid',
     language: 'python',
-    updatedAt: '2026-12-27',
-    code: `# Coder Gaurav Goswami - Python Pattern
+    updatedAt: '2026-12-28',
+    code: `# X Man Studio - Python Pattern
 rows = 6
 for i in range(1, rows + 1):
     print(" " * (rows - i) + "★ " * i)

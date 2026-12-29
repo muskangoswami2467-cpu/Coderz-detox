@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Trash2, Download, FolderOpen, Plus, Search } from 'lucide-react';
 import { getLanguageConfig } from '../data/languages';
 import type { SavedSnippet } from '../data/snippets';
-import { ReferenceArt } from './ReferenceArt';
+import { ReferenceArt, BannerVoidText } from './ReferenceArt';
 
 interface SnippetsSectionProps {
   snippets: SavedSnippet[];
@@ -76,6 +76,11 @@ export function SnippetsSection({
 
           <div className="relative lg:col-span-5 min-h-[220px] bg-black overflow-hidden">
             <ReferenceArt panel="duo" className="w-full h-full object-cover" />
+            <BannerVoidText
+              side="left"
+              eyebrow="Code Vault"
+              phrases={['Save Snippets', 'Instant Load', 'Local Backup']}
+            />
             <div className="absolute inset-0 bg-gradient-to-r from-[#070709] via-black/25 to-transparent" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#070709] via-transparent to-transparent lg:hidden" />
           </div>

@@ -18,7 +18,7 @@ import {
   type StudyNote,
   type QuizQuestion,
 } from '../data/notes';
-import { ReferenceArt } from './ReferenceArt';
+import { ReferenceArt, BannerVoidText } from './ReferenceArt';
 import { PdfLibrarySection } from './PdfLibrarySection';
 
 interface NotesCenterProps {
@@ -293,6 +293,11 @@ export function NotesCenter({
 
         <div className="relative lg:col-span-5 min-h-[200px] lg:min-h-full bg-black overflow-hidden">
           <ReferenceArt panel="duo" />
+          <BannerVoidText
+            side="left"
+            eyebrow="Notes Center"
+            phrases={['Python & Java', 'Physics 11', 'Chemistry 11', 'AI Quizzes']}
+          />
           <div className="absolute inset-0 bg-gradient-to-r from-[#070709] via-black/30 to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#070709] via-transparent to-transparent lg:hidden" />
         </div>

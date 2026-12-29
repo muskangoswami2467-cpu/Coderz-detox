@@ -73,7 +73,7 @@ for idx, val in enumerate(squares, start=1):
     def greet(self):
         return f"Hello! I am {self.name} studying {self.track}."
 
-coder = Student("Gaurav Goswami", "AI & Web")
+coder = Student("X Man Studio", "AI & Web")
 print(coder.greet())`,
     createdAt: '2026-12-27',
   },
@@ -100,7 +100,7 @@ print(coder.greet())`,
     }
 
     public static void main(String[] args) {
-        Hero h = new Hero("Coder Gaurav Goswami");
+        Hero h = new Hero("X Man Studio");
         h.introduce();
     }
 }`,

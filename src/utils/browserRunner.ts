@@ -13,18 +13,20 @@ export function buildPreviewHtml(code: string, language: LanguageId, accentColor
     try {
       const formatted = args.map((arg) => {
         if (typeof arg === 'string') return arg;
+        if (arg instanceof Error) return arg.name + ': ' + arg.message;
         try { return JSON.stringify(arg, null, 2); } catch { return String(arg); }
       }).join(' ');
       parent.postMessage({ type: 'STUDIO_CONSOLE', level, text: formatted }, '*');
     } catch {}
   };
+  const cleanErr = (msg) => String(msg || 'Runtime error').replace(/about:srcdoc:\\d+:\\d+/g, 'script');
   const origLog = console.log.bind(console);
   const origWarn = console.warn.bind(console);
   const origError = console.error.bind(console);
   const origTable = console.table ? console.table.bind(console) : null;
   console.log = (...a) => { origLog(...a); send('log', a); };
   console.warn = (...a) => { origWarn(...a); send('warn', a); };
-  console.error = (...a) => { origError(...a); send('error', a); };
+  console.error = (...a) => { origError(...a); send('error', a.map((x) => (typeof x === 'string' ? cleanErr(x) : x))); };
   console.table = (data) => {
     if (origTable) origTable(data);
     try {
@@ -40,7 +42,8 @@ export function buildPreviewHtml(code: string, language: LanguageId, accentColor
     } catch { send('log', [data]); }
   };
   window.addEventListener('error', (e) => {
-    send('error', [e.message || 'Runtime error']);
+    const loc = e.lineno ? ' (line ' + e.lineno + ')' : '';
+    send('error', [cleanErr(e.message) + loc]);
   });
   window.addEventListener('unhandledrejection', (e) => {
     send('error', ['Unhandled Promise Rejection: ' + (e.reason?.message || String(e.reason))]);
@@ -58,7 +61,7 @@ ${bridgeScript}
 </head>
 <body>
   <div class="reactor"><div class="core"></div></div>
-  <div class="headline">Coder Gaurav Goswami</div>
+  <div class="headline">X Man Code Studio</div>
 </body>
 </html>`;
   }
@@ -67,7 +70,10 @@ ${bridgeScript}
     if (/<head[^>]*>/i.test(code)) {
       return code.replace(/<head[^>]*>/i, (m) => `${m}\n${bridgeScript}`);
     }
-    return `<!doctype html><html><head>${bridgeScript}</head><body>${code}</body></html>`;
+    if (/<html[^>]*>/i.test(code)) {
+      return code.replace(/<html[^>]*>/i, (m) => `${m}\n<head>${bridgeScript}</head>`);
+    }
+    return `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />${bridgeScript}</head><body>${code}</body></html>`;
   }
 
   const jsCode = language === 'typescript' ? stripBasicTypeScript(code) : code;
@@ -101,7 +107,7 @@ ${bridgeScript}
     const ms = (performance.now() - start).toFixed(2);
     parent.postMessage({ type: 'STUDIO_DONE', durationMs: Number(ms), ok: true }, '*');
   } catch (err) {
-    console.error(err && err.stack ? err.stack : String(err));
+    console.error(err && err.message ? err.name + ': ' + err.message : String(err));
     const ms = (performance.now() - start).toFixed(2);
     parent.postMessage({ type: 'STUDIO_DONE', durationMs: Number(ms), ok: false }, '*');
   }

@@ -6,13 +6,11 @@ import {
   ArrowLeft,
   Play,
   RotateCcw,
-  Volume2,
-  VolumeX,
   Maximize2,
-  Loader2,
+  Download,
 } from 'lucide-react';
 import { ReferenceArt, type ReferencePanel } from './ReferenceArt';
-import { playHeroVoice, stopHeroVoice, type HeroVoiceLang } from '../utils/heroVoice';
+import { downloadSingleFileSite } from '../utils/downloadSite';
 
 interface CreatorSectionProps {
   onBackToPlayground: () => void;
@@ -65,11 +63,9 @@ export function CreatorSection({
   onToast,
 }: CreatorSectionProps) {
   const [copied, setCopied] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [sceneIdx, setSceneIdx] = useState(0);
   const [cycleKey, setCycleKey] = useState(0);
-  const [voiceLang, setVoiceLang] = useState<HeroVoiceLang>('hi');
-  const [voiceLoading, setVoiceLoading] = useState(false);
-  const [isSpeaking, setIsSpeaking] = useState(false);
   const timerRef = useRef<number | null>(null);
 
   const embers = useMemo(
@@ -94,39 +90,6 @@ export function CreatorSection({
     };
   }, [cycleKey]);
 
-  useEffect(() => {
-    return () => stopHeroVoice();
-  }, []);
-
-  const handleToggleSpeech = async (overrideLang?: HeroVoiceLang) => {
-    if (isSpeaking && !overrideLang) {
-      stopHeroVoice();
-      setIsSpeaking(false);
-      return;
-    }
-    const targetLang = overrideLang ?? voiceLang;
-    if (overrideLang) setVoiceLang(overrideLang);
-    setVoiceLoading(true);
-    const status = await playHeroVoice({
-      lang: targetLang,
-      context: 'owner',
-      onStart: () => {
-        setVoiceLoading(false);
-        setIsSpeaking(true);
-      },
-      onEnd: () => setIsSpeaking(false),
-      onError: (msg) => {
-        setVoiceLoading(false);
-        setIsSpeaking(false);
-        onToast(msg);
-      },
-    });
-    setVoiceLoading(false);
-    if (status === 'blocked') {
-      onToast('Tap Hear Intro again to allow audio playback');
-    }
-  };
-
   const handleReplayScene = () => {
     setSceneIdx(0);
     setCycleKey((k) => k + 1);
@@ -140,6 +103,19 @@ export function CreatorSection({
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
       onToast('Copy unavailable in this browser');
+    }
+  };
+
+  const handleDownloadSingleFile = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    const result = await downloadSingleFileSite((msg) => onToast(msg));
+    setDownloading(false);
+    if (result.ok && result.sizeBytes) {
+      const mb = (result.sizeBytes / (1024 * 1024)).toFixed(2);
+      onToast(`Downloaded complete index.html (${mb} MB)!`);
+    } else {
+      onToast(result.error || 'Download failed.');
     }
   };
 
@@ -226,59 +202,11 @@ export function CreatorSection({
           </div>
 
           <div className="relative z-10 flex items-center justify-between p-3.5 sm:p-4">
-            <div className="flex items-center gap-2">
-              <span className="font-display text-[10px] font-bold uppercase tracking-[0.26em] text-[#ff4455] drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
-                X-Hero Intro
-              </span>
-              {isSpeaking && (
-                <span className="inline-flex items-end gap-[2px] h-3" aria-hidden="true">
-                  {[0, 0.16, 0.3].map((delay, i) => (
-                    <span
-                      key={i}
-                      className="w-[2.5px] h-full bg-[#ff4455] animate-voice-bar"
-                      style={{ animationDelay: `${delay}s` }}
-                    />
-                  ))}
-                </span>
-              )}
-            </div>
+            <span className="font-display text-[10px] font-bold uppercase tracking-[0.26em] text-[#ff4455] drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+              X-Hero Intro
+            </span>
 
             <div className="flex items-center gap-1.5">
-              <div className="flex border border-white/25 bg-black/70 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => void handleToggleSpeech('hi')}
-                  className={`px-2 py-1 text-[9px] font-display font-bold uppercase cursor-pointer ${
-                    voiceLang === 'hi' ? 'bg-[#e0111f] text-white' : 'text-[#c7cad3] hover:text-white'
-                  }`}
-                >
-                  HI
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleToggleSpeech('en')}
-                  className={`px-2 py-1 text-[9px] font-display font-bold uppercase cursor-pointer ${
-                    voiceLang === 'en' ? 'bg-[#e0111f] text-white' : 'text-[#c7cad3] hover:text-white'
-                  }`}
-                >
-                  EN
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => void handleToggleSpeech()}
-                className="p-1.5 border border-white/25 bg-black/65 hover:border-[#ff2230] hover:bg-black/90 text-white transition-colors cursor-pointer"
-                title={isSpeaking ? 'Stop voice intro' : 'Hear heroic voice intro'}
-                aria-label={isSpeaking ? 'Stop voice intro' : 'Hear heroic voice intro'}
-              >
-                {voiceLoading ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#ff4455]" />
-                ) : isSpeaking ? (
-                  <VolumeX className="w-3.5 h-3.5 text-[#ff4455]" />
-                ) : (
-                  <Volume2 className="w-3.5 h-3.5" />
-                )}
-              </button>
               <button
                 type="button"
                 onClick={handleReplayScene}
@@ -292,8 +220,8 @@ export function CreatorSection({
                 type="button"
                 onClick={onReplayIntro}
                 className="p-1.5 border border-white/25 bg-black/65 hover:border-[#ff2230] hover:bg-black/90 text-white transition-colors cursor-pointer"
-                title="Fullscreen intro with voice"
-                aria-label="Fullscreen intro with voice"
+                title="Fullscreen intro"
+                aria-label="Fullscreen intro"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
               </button>
@@ -368,17 +296,16 @@ export function CreatorSection({
           <div className="flex flex-wrap items-center gap-2.5 pt-2">
             <button type="button" onClick={onReplayIntro} className="btn-ref-crimson px-4 py-2.5 text-xs">
               <Play className="w-3.5 h-3.5 fill-current" />
-              Play Full Intro
+              Play Intro
             </button>
-            <button type="button" onClick={() => void handleToggleSpeech()} className="btn-ref-bar px-4 py-2.5 text-xs">
-              {voiceLoading ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#ff4455]" />
-              ) : isSpeaking ? (
-                <VolumeX className="w-3.5 h-3.5 text-[#ff4455]" />
-              ) : (
-                <Volume2 className="w-3.5 h-3.5" />
-              )}
-              {voiceLoading ? 'Loading...' : isSpeaking ? 'Stop Voice' : `Hear Intro (${voiceLang.toUpperCase()})`}
+            <button
+              type="button"
+              disabled={downloading}
+              onClick={() => void handleDownloadSingleFile()}
+              className="btn-ref-bar px-4 py-2.5 text-xs border-[#ff3b4a] disabled:opacity-55"
+            >
+              <Download className="w-3.5 h-3.5 text-[#ff4455]" />
+              {downloading ? 'Preparing...' : 'Download Site (.html)'}
             </button>
             <button type="button" onClick={handleCopyBio} className="btn-ref-bar px-4 py-2.5 text-xs">
               {copied ? <Check className="w-3.5 h-3.5 text-[#4dffb8]" /> : <Copy className="w-3.5 h-3.5" />}

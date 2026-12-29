@@ -111,7 +111,7 @@ export const LANGUAGES: LanguageConfig[] = [
 <body>
   <div class="card">
     <div class="tag">Neon Web Studio</div>
-    <h1>Coder Gaurav Goswami</h1>
+    <h1>X Man Studio</h1>
     <p>Edit this HTML, CSS, or JavaScript and hit Run to preview glowing effects instantly.</p>
     <button id="pulseBtn">Trigger Neon Surge</button>
     <div id="counter">Surges triggered: 0</div>
@@ -143,7 +143,7 @@ export const LANGUAGES: LanguageConfig[] = [
     runtimeLabel: 'Live Preview',
     neonColor: '#00f0ff',
     tagline: 'Pure CSS animations, glows & shaders',
-    starterCode: `/* Coder Gaurav Goswami - CSS Neon Energy Ring */
+    starterCode: `/* X Man Studio - CSS Neon Energy Ring */
 body {
   margin: 0;
   min-height: 100vh;
@@ -206,8 +206,8 @@ body {
     runtimeLabel: 'Browser Sandbox',
     neonColor: '#ffd84d',
     tagline: 'ES2024 algorithms, async & live console',
-    starterCode: `// Coder Gaurav Goswami - Neon Matrix & Fibonacci Runner
-const owner = "Coder Gaurav Goswami";
+    starterCode: `// X Man Studio - Neon Matrix & Fibonacci Runner
+const owner = "X Man Studio";
 
 function fibonacci(n) {
   const seq = [0, 1];
@@ -242,7 +242,7 @@ console.table(themes.map((name, idx) => ({ id: idx + 1, name, style: "Neon" })))
     runtimeLabel: 'Browser Sandbox',
     neonColor: '#4cc9f0',
     tagline: 'Typed logic transpiled & run in browser',
-    starterCode: `// Coder Gaurav Goswami - Typed Code Analyzer
+    starterCode: `// X Man Studio - Typed Code Analyzer
 interface CodeProject {
   name: string;
   language: string;
@@ -275,8 +275,8 @@ console.log(summarize(projects));`,
     runtimeLabel: 'AI Runtime',
     neonColor: '#4dffb8',
     tagline: 'Scripts, DSA, patterns & data processing',
-    starterCode: `# Coder Gaurav Goswami - Python Neon Spiral & Prime Finder
-owner = "Coder Gaurav Goswami"
+    starterCode: `# X Man Studio - Python Neon Spiral & Prime Finder
+owner = "X Man Studio"
 
 def find_primes(limit):
     primes = []
@@ -306,12 +306,12 @@ print(" -> ".join(map(str, primes)))`,
     runtimeLabel: 'AI Runtime',
     neonColor: '#ff8a3d',
     tagline: 'OOP, collections & competitive Java',
-    starterCode: `// Coder Gaurav Goswami - Java Neon Pattern & Sorting
+    starterCode: `// X Man Studio - Java Neon Pattern & Sorting
 import java.util.*;
 
 public class Main {
     public static void main(String[] args) {
-        String owner = "Coder Gaurav Goswami";
+        String owner = "X Man Studio";
         System.out.println("========================================");
         System.out.println("  STUDIO: " + owner.toUpperCase());
         System.out.println("========================================");
@@ -339,14 +339,14 @@ public class Main {
     runtimeLabel: 'AI Runtime',
     neonColor: '#5ea0ff',
     tagline: 'Fast STL algorithms & competitive coding',
-    starterCode: `// Coder Gaurav Goswami - C++ STL Quick Demo
+    starterCode: `// X Man Studio - C++ STL Quick Demo
 #include <iostream>
 #include <vector>
 #include <algorithm>
 #include <string>
 
 int main() {
-    std::string owner = "Coder Gaurav Goswami";
+    std::string owner = "X Man Studio";
     std::vector<int> data = {12, 5, 29, 8, 44, 19};
 
     std::sort(data.begin(), data.end(), std::greater<int>());
@@ -369,7 +369,7 @@ int main() {
     runtimeLabel: 'AI Runtime',
     neonColor: '#c084fc',
     tagline: 'Pointers, structs & classic C programs',
-    starterCode: `/* Coder Gaurav Goswami - C Factorial & Table */
+    starterCode: `/* X Man Studio - C Factorial & Table */
 #include <stdio.h>
 
 long factorial(int n) {
@@ -377,7 +377,7 @@ long factorial(int n) {
 }
 
 int main(void) {
-    printf("=== CODER GAURAV GOSWAMI :: C COMPILER ===\\n");
+    printf("=== X MAN STUDIO :: C COMPILER ===\\n");
     for (int i = 1; i <= 7; i++) {
         printf("  %d! = %ld\\n", i, factorial(i));
     }
@@ -393,7 +393,7 @@ int main(void) {
     runtimeLabel: 'AI Runtime',
     neonColor: '#00e5ff',
     tagline: 'Concurrent Go services & clean syntax',
-    starterCode: `// Coder Gaurav Goswami - Go Slice & Struct Demo
+    starterCode: `// X Man Studio - Go Slice & Struct Demo
 package main
 
 import "fmt"
@@ -409,7 +409,7 @@ func main() {
         {"Neon Tokyo", "Cyber Cyan"},
         {"Matrix Code", "Terminal Green"},
     }
-    fmt.Println("=== CODER GAURAV GOSWAMI :: GO ===")
+    fmt.Println("=== X MAN STUDIO :: GO ===")
     for i, t := range themes {
         fmt.Printf("%d. %s [%s]\\n", i+1, t.Name, t.Style)
     }
@@ -424,9 +424,9 @@ func main() {
     runtimeLabel: 'AI Runtime',
     neonColor: '#ff6e40',
     tagline: 'Safe systems code & pattern matching',
-    starterCode: `// Coder Gaurav Goswami - Rust Pattern Match
+    starterCode: `// X Man Studio - Rust Pattern Match
 fn main() {
-    let owner = "Coder Gaurav Goswami";
+    let owner = "X Man Studio";
     let nums = vec![3, 6, 9, 12, 15];
     let squares: Vec<i32> = nums.iter().map(|n| n * n).collect();
 
@@ -446,8 +446,8 @@ fn main() {
     neonColor: '#a78bfa',
     tagline: 'Server scripts, arrays & string utilities',
     starterCode: `<?php
-// Coder Gaurav Goswami - PHP Array Formatter
-$owner = "Coder Gaurav Goswami";
+// X Man Studio - PHP Array Formatter
+$owner = "X Man Studio";
 $stack = ["HTML", "CSS", "JavaScript", "Python", "Java", "C++"];
 
 echo "=== $owner :: PHP 8 ===\\n";
@@ -467,8 +467,8 @@ echo "Total languages highlighted: " . count($stack) . "\\n";
     runtimeLabel: 'AI Runtime',
     neonColor: '#ff477e',
     tagline: 'Expressive scripting & enumerables',
-    starterCode: `# Coder Gaurav Goswami - Ruby Enumerable Showcase
-owner = "Coder Gaurav Goswami"
+    starterCode: `# X Man Studio - Ruby Enumerable Showcase
+owner = "X Man Studio"
 languages = %w[Ruby Python Java Rust Go CSS]
 
 puts "=== #{owner.upcase} :: RUBY ==="
@@ -485,7 +485,7 @@ end`,
     runtimeLabel: 'AI Runtime',
     neonColor: '#facc15',
     tagline: 'Queries, joins & relational schemas',
-    starterCode: `-- Coder Gaurav Goswami - SQL Themes Query
+    starterCode: `-- X Man Studio - SQL Themes Query
 CREATE TABLE compiler_themes (
   id INT PRIMARY KEY,
   name VARCHAR(60),
@@ -513,8 +513,8 @@ ORDER BY name ASC;`,
     neonColor: '#00ff41',
     tagline: 'Shell automation & terminal scripts',
     starterCode: `#!/usr/bin/env bash
-# Coder Gaurav Goswami - Bash Greeting Script
-OWNER="Coder Gaurav Goswami"
+# X Man Studio - Bash Greeting Script
+OWNER="X Man Studio"
 echo "=================================="
 echo "  $OWNER"
 echo "  Neon Compiler Terminal"

@@ -1,238 +1,379 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FastForward, Loader2, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
-import { ReferenceArt } from './ReferenceArt';
-import { playHeroVoice, stopHeroVoice, type HeroVoiceLang } from '../utils/heroVoice';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ReferenceArt, type ReferencePanel } from './ReferenceArt';
 
 interface WelcomeIntroProps {
   onFinish: () => void;
 }
 
-const WELCOME_CAPTIONS: Record<HeroVoiceLang, string> = {
-  en: "Welcome to Coder Gaurav Goswami's Neon Code Studio!",
-  hi: 'कोडर गौरव गोस्वामी के नियॉन कोड स्टूडियो में आपका स्वागत है!',
-};
+const TOTAL_MS = 5000;
+const FADE_START_MS = 4550;
+
+const EYEBROW_TEXT = 'WELCOME TO';
+const TITLE_TEXT = 'X MAN';
+const SUB_TEXT = 'ONLINE CODE EDITOR & COMPILER';
+
+function getAudioContext(ref: React.MutableRefObject<AudioContext | null>): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  if (!ref.current) {
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return null;
+    try {
+      ref.current = new Ctx();
+    } catch {
+      return null;
+    }
+  }
+  if (ref.current.state === 'suspended') {
+    ref.current.resume().catch(() => {});
+  }
+  return ref.current;
+}
+
+function playTicSound(ctx: AudioContext | null, strong = false) {
+  if (!ctx || ctx.state !== 'running') return;
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = strong ? 'square' : 'triangle';
+    osc.frequency.setValueAtTime(strong ? 1680 : 1240 + Math.random() * 240, now);
+    osc.frequency.exponentialRampToValueAtTime(strong ? 420 : 280, now + 0.028);
+
+    gain.gain.setValueAtTime(strong ? 0.07 : 0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.035);
+  } catch {
+    // ignore audio errors
+  }
+}
+
+function playBladeSlashSound(ctx: AudioContext | null) {
+  if (!ctx || ctx.state !== 'running') return;
+  try {
+    const now = ctx.currentTime;
+    // Metallic filtered noise whoosh ("shing!")
+    const length = Math.floor(ctx.sampleRate * 0.24);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 1.8);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(3200, now);
+    filter.frequency.exponentialRampToValueAtTime(680, now + 0.22);
+    filter.Q.value = 3.2;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+
+    // High steel ring
+    const ring = ctx.createOscillator();
+    const ringGain = ctx.createGain();
+    ring.type = 'sine';
+    ring.frequency.setValueAtTime(2480, now);
+    ring.frequency.exponentialRampToValueAtTime(980, now + 0.22);
+    ringGain.gain.setValueAtTime(0.055, now);
+    ringGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+    ring.connect(ringGain);
+    ringGain.connect(ctx.destination);
+    ring.start(now);
+    ring.stop(now + 0.25);
+  } catch {
+    // ignore audio errors
+  }
+}
 
 export function WelcomeIntro({ onFinish }: WelcomeIntroProps) {
-  const [stage, setStage] = useState<'fly' | 'clash' | 'reveal'>('fly');
-  const [runKey, setRunKey] = useState(0);
-  const [voiceLang, setVoiceLang] = useState<HeroVoiceLang>('hi');
-  const [voiceMuted, setVoiceMuted] = useState(false);
-  const [voiceLoading, setVoiceLoading] = useState(false);
-  const [isSpeaking, setIsSpeaking] = useState(false);
-  const [needsTapForAudio, setNeedsTapForAudio] = useState(false);
-  const [voiceError, setVoiceError] = useState('');
-  const autoCloseRef = useRef<number | null>(null);
-  const voiceLangRef = useRef<HeroVoiceLang>('hi');
+  const [scene, setScene] = useState<Exclude<ReferencePanel, 'avatar'>>('flyer');
+  const [slashBurst, setSlashBurst] = useState(0);
+  const [exiting, setExiting] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [eyebrowCount, setEyebrowCount] = useState(0);
+  const [titleCount, setTitleCount] = useState(0);
+  const [subCount, setSubCount] = useState(0);
 
-  useEffect(() => {
-    voiceLangRef.current = voiceLang;
-  }, [voiceLang]);
+  const audioRef = useRef<AudioContext | null>(null);
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
 
   const embers = useMemo(
     () =>
-      Array.from({ length: 24 }, (_, i) => ({
-        left: `${(i * 4.1 + (i % 5) * 1.9) % 98}%`,
-        bottom: `${-4 + (i % 4) * 5}%`,
-        size: 2 + (i % 3) * 1.4,
-        duration: `${2.6 + (i % 6) * 0.55}s`,
-        delay: `${(i % 7) * 0.22}s`,
-        dx: `${(i % 2 === 0 ? 1 : -1) * (14 + (i % 5) * 10)}px`,
+      Array.from({ length: 20 }, (_, i) => ({
+        left: `${(i * 4.9 + (i % 4) * 2.1) % 98}%`,
+        bottom: `${-4 + (i % 4) * 4}%`,
+        size: 2 + (i % 3) * 1.2,
+        duration: `${2.4 + (i % 5) * 0.45}s`,
+        delay: `${(i % 6) * 0.18}s`,
+        dx: `${(i % 2 === 0 ? 1 : -1) * (12 + (i % 5) * 9)}px`,
       })),
     []
   );
 
-  const triggerVoice = useCallback(
-    async (langKey: HeroVoiceLang, force = false) => {
-      if (voiceMuted && !force) return;
-      setVoiceError('');
-      setVoiceLoading(true);
-      const status = await playHeroVoice({
-        lang: langKey,
-        context: 'welcome',
-        onStart: () => {
-          setVoiceLoading(false);
-          setIsSpeaking(true);
-          setNeedsTapForAudio(false);
-        },
-        onEnd: () => {
-          setIsSpeaking(false);
-        },
-        onError: (msg) => {
-          setVoiceLoading(false);
-          setIsSpeaking(false);
-          setVoiceError(msg);
-        },
-      });
-      setVoiceLoading(false);
-      if (status === 'blocked') {
-        setNeedsTapForAudio(true);
-      }
-    },
-    [voiceMuted]
+  const sparks = useMemo(
+    () =>
+      Array.from({ length: 14 }, (_, i) => {
+        const angle = (i / 14) * Math.PI * 2;
+        const dist = 70 + (i % 3) * 48;
+        return {
+          sx: `${Math.round(Math.cos(angle) * dist)}px`,
+          sy: `${Math.round(Math.sin(angle) * dist)}px`,
+          delay: `${(i % 4) * 0.03}s`,
+          size: 3 + (i % 2) * 2,
+        };
+      }),
+    []
   );
 
-  // Stage timeline + heroic Gemini TTS voice on mount / replay
+  // Unlock Web Audio on any tap during intro
+  const unlockAudio = () => {
+    getAudioContext(audioRef);
+  };
+
   useEffect(() => {
-    setStage('fly');
-    const t1 = window.setTimeout(() => setStage('clash'), 1900);
-    const t2 = window.setTimeout(() => setStage('reveal'), 3400);
+    const ctx = getAudioContext(audioRef);
+    const timers: number[] = [];
 
-    if (!voiceMuted) {
-      void triggerVoice(voiceLangRef.current);
-    }
-
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [runKey]);
-
-  // Gentle auto-close timer (only advances if not waiting on audio loading)
-  useEffect(() => {
-    if (autoCloseRef.current) window.clearTimeout(autoCloseRef.current);
-    autoCloseRef.current = window.setTimeout(() => {
-      stopHeroVoice();
-      onFinish();
-    }, 11500);
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        stopHeroVoice();
-        onFinish();
+    // Smooth 5-second progress bar
+    const startTs = performance.now();
+    let rafId = 0;
+    const tick = (now: number) => {
+      const elapsed = now - startTs;
+      setProgress(Math.min(100, (elapsed / TOTAL_MS) * 100));
+      if (elapsed < TOTAL_MS) {
+        rafId = requestAnimationFrame(tick);
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      if (autoCloseRef.current) window.clearTimeout(autoCloseRef.current);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [onFinish, runKey]);
+    rafId = requestAnimationFrame(tick);
 
-  useEffect(() => {
-    return () => stopHeroVoice();
+    // Beat 1 (0.24s): First X-blade strike on Flyer hero
+    timers.push(
+      window.setTimeout(() => {
+        setSlashBurst(1);
+        playBladeSlashSound(ctx);
+      }, 240)
+    );
+
+    // Type eyebrow ("WELCOME TO") with crisp tic-tic clicks from 0.42s
+    for (let i = 1; i <= EYEBROW_TEXT.length; i++) {
+      timers.push(
+        window.setTimeout(() => {
+          setEyebrowCount(i);
+          if (EYEBROW_TEXT[i - 1] !== ' ') playTicSound(audioRef.current, false);
+        }, 420 + i * 52)
+      );
+    }
+
+    // Type main title ("X MAN") with heavy metallic tic-tic impact from 1.15s
+    for (let i = 1; i <= TITLE_TEXT.length; i++) {
+      timers.push(
+        window.setTimeout(() => {
+          setTitleCount(i);
+          if (TITLE_TEXT[i - 1] !== ' ') playTicSound(audioRef.current, true);
+        }, 1120 + i * 110)
+      );
+    }
+
+    // Beat 2 (1.68s): Switch to Claws hero + double X-blade slash burst!
+    timers.push(
+      window.setTimeout(() => {
+        setScene('claws');
+        setSlashBurst(2);
+        playBladeSlashSound(audioRef.current);
+      }, 1680)
+    );
+
+    // Type subtitle ("ONLINE CODE EDITOR & COMPILER") from 2.05s with fast tic-tic
+    for (let i = 1; i <= SUB_TEXT.length; i++) {
+      timers.push(
+        window.setTimeout(() => {
+          setSubCount(i);
+          if (SUB_TEXT[i - 1] !== ' ') playTicSound(audioRef.current, false);
+        }, 2050 + i * 42)
+      );
+    }
+
+    // Beat 3 (3.25s): Final tactical crimson hero reveal + impact slash
+    timers.push(
+      window.setTimeout(() => {
+        setScene('hero');
+        setSlashBurst(3);
+        playBladeSlashSound(audioRef.current);
+      }, 3250)
+    );
+
+    // Smooth fade-out at 4.55s → auto-open dashboard at 5.00s
+    timers.push(window.setTimeout(() => setExiting(true), FADE_START_MS));
+    timers.push(
+      window.setTimeout(() => {
+        onFinishRef.current();
+      }, TOTAL_MS)
+    );
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      timers.forEach((id) => window.clearTimeout(id));
+      try {
+        audioRef.current?.close();
+      } catch {
+        // ignore
+      }
+    };
   }, []);
 
-  const handleToggleSound = () => {
-    if (voiceMuted) {
-      setVoiceMuted(false);
-      void triggerVoice(voiceLang, true);
-    } else if (isSpeaking) {
-      setVoiceMuted(true);
-      stopHeroVoice();
-      setIsSpeaking(false);
-    } else {
-      void triggerVoice(voiceLang, true);
-    }
-  };
-
-  const handleSwitchLang = (next: HeroVoiceLang) => {
-    setVoiceLang(next);
-    setVoiceMuted(false);
-    void triggerVoice(next, true);
-  };
-
-  const handleReplay = () => {
-    stopHeroVoice();
-    setIsSpeaking(false);
-    setRunKey((k) => k + 1);
-  };
-
-  const handleEnter = () => {
-    stopHeroVoice();
-    onFinish();
-  };
+  const typedEyebrow = EYEBROW_TEXT.slice(0, eyebrowCount);
+  const typedTitle = TITLE_TEXT.slice(0, titleCount);
+  const typedSub = SUB_TEXT.slice(0, subCount);
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#050508]"
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-[#050508] select-none ${
+        exiting ? 'animate-intro-fade-exit' : ''
+      }`}
       role="dialog"
       aria-modal="true"
-      aria-label="X-Hero Welcome Intro — Coder Gaurav Goswami"
-      onClick={() => {
-        if (needsTapForAudio && !voiceMuted && !isSpeaking) {
-          void triggerVoice(voiceLang, true);
-        }
-      }}
+      aria-label="Cinematic Intro — X Man Online Code Editor and Compiler"
+      onPointerDown={unlockAudio}
     >
-      {/* Animated Hero Art Background */}
-      <div className="absolute inset-0 overflow-hidden">
-        {stage === 'fly' && (
-          <div key={`fly-${runKey}`} className="absolute inset-0 animate-xhero-fly">
-            <ReferenceArt panel="flyer" className="opacity-90" />
-          </div>
-        )}
-        {stage === 'clash' && (
-          <div key={`clash-${runKey}`} className="absolute inset-0 animate-xhero-kenburns">
-            <ReferenceArt panel="claws" className="opacity-85" />
-          </div>
-        )}
-        {stage === 'reveal' && (
-          <div key={`reveal-${runKey}`} className="absolute inset-0 animate-xhero-kenburns">
-            <ReferenceArt panel="hero" className="opacity-80" />
-          </div>
-        )}
+      {/* Full-screen blurred atmospheric backdrop mirroring active hero (fills mobile/desktop cleanly) */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div key={`bg-${scene}`} className="w-full h-full scale-125 blur-2xl opacity-38">
+          <ReferenceArt panel={scene} className="w-full h-full object-cover object-center" />
+        </div>
       </div>
 
-      {/* High-contrast obsidian + crimson gradient wash */}
+      {/* Main stage with impact recoil shake */}
       <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            'radial-gradient(ellipse 68% 60% at 50% 48%, rgba(224,17,31,0.22) 0%, rgba(8,8,12,0.68) 60%, rgba(4,4,7,0.95) 100%)',
-        }}
-      />
-
-      {/* Supersonic horizontal speed streaks on entry */}
-      <div
-        key={`s1-${runKey}`}
-        className="absolute top-[36%] left-0 w-3/4 h-[3px] pointer-events-none animate-xhero-streak"
-        style={{
-          background: 'linear-gradient(90deg, transparent, #ff2230 45%, #ffffff 78%, transparent)',
-          boxShadow: '0 0 24px rgba(255,34,48,0.95)',
-        }}
-      />
-      <div
-        key={`s2-${runKey}`}
-        className="absolute top-[60%] left-0 w-2/3 h-[2px] pointer-events-none animate-xhero-streak"
-        style={{
-          animationDelay: '0.18s',
-          background: 'linear-gradient(90deg, transparent, #d5d7dc 50%, #ff2230 85%, transparent)',
-          boxShadow: '0 0 16px rgba(255,255,255,0.65)',
-        }}
-      />
-
-      {/* Sweeping scanline */}
-      <div
-        className="absolute top-0 left-0 right-0 h-[2px] pointer-events-none animate-scanline-sweep"
-        style={{
-          background:
-            'linear-gradient(90deg, transparent 0%, rgba(255,34,48,0.85) 35%, #ffffff 50%, rgba(255,34,48,0.85) 65%, transparent 100%)',
-        }}
-      />
-
-      {/* Geometric X Cross-Beams */}
-      <div
-        key={`x-${stage}-${runKey}`}
-        className="absolute inset-0 flex items-center justify-center pointer-events-none animate-xbeam-flash"
+        key={`recoil-${slashBurst}`}
+        className={`relative z-10 w-full h-full flex flex-col items-center justify-center px-3 sm:px-8 ${
+          slashBurst > 0 ? 'animate-intro-recoil' : ''
+        }`}
       >
-        <div className="relative w-[min(460px,84vw)] h-[min(460px,84vw)] flex items-center justify-center">
+        {/* Crisp uncropped 16:9 hero artwork card so the FULL character & blade stay visible on mobile AND desktop */}
+        <div className="relative w-full max-w-[920px] aspect-[16/9] border border-[#ff2230]/45 bg-[#060609] overflow-hidden shadow-[0_0_60px_rgba(224,17,31,0.32)] mb-5 sm:mb-6">
+          <div key={`art-${scene}`} className="absolute inset-0 animate-xhero-kenburns">
+            <ReferenceArt
+              panel={scene}
+              className="w-full h-full !object-contain bg-[#060609]"
+            />
+          </div>
+
+          {/* Subtle vignette for frame edge fusion */}
           <div
-            className="absolute w-full h-[2px] rotate-45"
+            className="absolute inset-0 pointer-events-none"
             style={{
               background:
-                'linear-gradient(90deg, transparent 5%, rgba(255,38,54,0.9) 35%, #ffffff 50%, rgba(255,38,54,0.9) 65%, transparent 95%)',
-              boxShadow: '0 0 20px rgba(255,31,45,0.9)',
+                'radial-gradient(ellipse 80% 78% at 50% 50%, transparent 52%, rgba(5,5,8,0.72) 100%)',
             }}
           />
+
+          {/* Dramatic Double X-Blade Slash Action inside the frame */}
+          {slashBurst > 0 && (
+            <div key={`slash-${slashBurst}`} className="absolute inset-0 pointer-events-none overflow-hidden">
+              {/* Impact flash */}
+              <div
+                className="absolute inset-0 bg-white animate-blade-flash"
+                style={{ mixBlendMode: 'overlay' }}
+              />
+              {/* Blade arc 1 */}
+              <div
+                className="absolute top-1/2 left-[-25%] w-[150%] h-[5px] sm:h-[7px] -translate-y-1/2 animate-blade-a"
+                style={{
+                  background:
+                    'linear-gradient(90deg, transparent 0%, #ff1f2d 22%, #ffffff 50%, #ff1f2d 78%, transparent 100%)',
+                  boxShadow: '0 0 28px #ff1f2d, 0 0 56px #ffffff',
+                }}
+              />
+              {/* Blade arc 2 */}
+              <div
+                className="absolute top-1/2 left-[-25%] w-[150%] h-[4px] sm:h-[6px] -translate-y-1/2 animate-blade-b"
+                style={{
+                  background:
+                    'linear-gradient(90deg, transparent 0%, #d5d7dc 20%, #ffffff 50%, #ff2230 80%, transparent 100%)',
+                  boxShadow: '0 0 26px #ffffff, 0 0 48px #ff1f2d',
+                }}
+              />
+              {/* Radial sparks bursting from center X impact */}
+              <div className="absolute inset-0 flex items-center justify-center">
+                {sparks.map((s, idx) => (
+                  <span
+                    key={idx}
+                    className="absolute rounded-full animate-spark-burst"
+                    style={
+                      {
+                        width: `${s.size}px`,
+                        height: `${s.size}px`,
+                        backgroundColor: idx % 2 === 0 ? '#ffffff' : '#ff2e3d',
+                        boxShadow: '0 0 12px #ff1f2d',
+                        animationDelay: s.delay,
+                        '--sx': s.sx,
+                        '--sy': s.sy,
+                      } as React.CSSProperties
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Sweeping scanline across hero */}
           <div
-            className="absolute w-full h-[2px] -rotate-45"
+            className="absolute top-0 left-0 right-0 h-[2px] pointer-events-none animate-scanline-sweep"
             style={{
               background:
-                'linear-gradient(90deg, transparent 5%, rgba(255,38,54,0.9) 35%, #ffffff 50%, rgba(255,38,54,0.9) 65%, transparent 95%)',
-              boxShadow: '0 0 20px rgba(255,31,45,0.9)',
+                'linear-gradient(90deg, transparent 0%, rgba(255,34,48,0.9) 35%, #ffffff 50%, rgba(255,34,48,0.9) 65%, transparent 100%)',
             }}
           />
+        </div>
+
+        {/* Crisp Typewriter Tic-Tic Reveal Below the Full Hero Frame */}
+        <div className="text-center px-3 max-w-2xl">
+          <div className="font-display text-[11px] sm:text-xs font-bold uppercase tracking-[0.38em] text-[#ff3b4a] min-h-[1.4em] mb-2">
+            {typedEyebrow}
+            {eyebrowCount > 0 && eyebrowCount < EYEBROW_TEXT.length && (
+              <span className="inline-block w-[2px] h-[0.9em] bg-[#ff3b4a] ml-1 align-middle animate-intro-cursor" />
+            )}
+          </div>
+
+          <h1
+            className="font-display text-4xl sm:text-6xl md:text-7xl font-black uppercase tracking-[0.2em] chrome-text crimson-text-glow min-h-[1.2em] leading-none"
+            style={{ textWrap: 'balance' }}
+          >
+            {typedTitle}
+            {titleCount > 0 && titleCount < TITLE_TEXT.length && (
+              <span className="inline-block w-[4px] h-[0.82em] bg-white ml-2 align-middle animate-intro-cursor shadow-[0_0_16px_#ff2230]" />
+            )}
+          </h1>
+
+          <div
+            className="mx-auto my-3 h-[2px] w-44 sm:w-64 animate-owner-slash"
+            style={{
+              background:
+                'linear-gradient(90deg, transparent 0%, #ff2230 30%, #ffffff 50%, #ff2230 70%, transparent 100%)',
+            }}
+          />
+
+          <p className="font-display text-xs sm:text-base font-bold uppercase tracking-[0.2em] text-[#eef0f6] min-h-[1.6em] drop-shadow-[0_0_12px_rgba(255,34,48,0.65)]">
+            {typedSub}
+            {subCount >= SUB_TEXT.length && (
+              <span className="inline-block w-[6px] h-[0.95em] bg-[#ff2b3a] ml-1.5 align-middle animate-intro-cursor" />
+            )}
+          </p>
         </div>
       </div>
 
@@ -259,156 +400,21 @@ export function WelcomeIntro({ onFinish }: WelcomeIntroProps) {
         ))}
       </div>
 
-      {/* Dark metallic opening shutters */}
-      <div
-        key={`st-${runKey}`}
-        className="absolute top-0 left-0 right-0 h-1/2 bg-[#060609] border-b border-[#ff1f2d]/70 z-10 pointer-events-none animate-shutter-top"
-      />
-      <div
-        key={`sb-${runKey}`}
-        className="absolute bottom-0 left-0 right-0 h-1/2 bg-[#060609] border-t border-[#ff1f2d]/70 z-10 pointer-events-none animate-shutter-bottom"
-      />
+      {/* Opening metallic shutters */}
+      <div className="absolute top-0 left-0 right-0 h-1/2 bg-[#060609] border-b border-[#ff1f2d]/70 z-20 pointer-events-none animate-shutter-top" />
+      <div className="absolute bottom-0 left-0 right-0 h-1/2 bg-[#060609] border-t border-[#ff1f2d]/70 z-20 pointer-events-none animate-shutter-bottom" />
 
-      {/* Top Controls: Voice Language + Sound Toggle */}
-      <div
-        className="fixed top-5 right-5 z-30 flex items-center gap-2"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex border border-white/25 bg-black/75 overflow-hidden">
-          <button
-            type="button"
-            onClick={() => handleSwitchLang('hi')}
-            className={`px-2.5 py-1.5 text-[10px] font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
-              voiceLang === 'hi' ? 'bg-[#e0111f] text-white' : 'text-[#c7cad3] hover:text-white'
-            }`}
-          >
-            HI
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSwitchLang('en')}
-            className={`px-2.5 py-1.5 text-[10px] font-display font-bold uppercase tracking-wider cursor-pointer transition-colors ${
-              voiceLang === 'en' ? 'bg-[#e0111f] text-white' : 'text-[#c7cad3] hover:text-white'
-            }`}
-          >
-            EN
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleToggleSound}
-          className="btn-ref-bar px-3 py-1.5 text-[11px]"
-          title={isSpeaking ? 'Mute welcome voice' : 'Play heroic welcome voice'}
-        >
-          {voiceLoading ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#ff4455]" />
-          ) : voiceMuted ? (
-            <VolumeX className="w-3.5 h-3.5" />
-          ) : (
-            <Volume2 className={`w-3.5 h-3.5 ${isSpeaking ? 'text-[#ff4455]' : ''}`} />
-          )}
-          {voiceLoading ? 'Loading' : voiceMuted ? 'Muted' : isSpeaking ? 'Speaking' : 'Voice'}
-        </button>
-      </div>
-
-      {/* Main Center Title & Voice Caption */}
-      <div className="relative z-20 text-center px-6 max-w-3xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-center gap-2 mb-3">
-          <span className="text-[11px] font-display font-bold uppercase tracking-[0.34em] text-[#ff3b4a]">
-            {stage === 'fly' ? 'Incoming Transmission' : stage === 'clash' ? 'System Online' : 'Welcome To'}
-          </span>
-          {isSpeaking && (
-            <span className="inline-flex items-end gap-[3px] h-3.5" aria-hidden="true">
-              {[0, 0.18, 0.34, 0.12].map((delay, i) => (
-                <span
-                  key={i}
-                  className="w-[3px] h-full bg-[#ff3b4a] animate-voice-bar"
-                  style={{ animationDelay: `${delay}s` }}
-                />
-              ))}
-            </span>
-          )}
-        </div>
-
-        {stage === 'fly' && (
-          <h2
-            key="title-fly"
-            className="font-display text-4xl sm:text-6xl font-black uppercase chrome-text crimson-text-glow animate-owner-slam mb-4"
-          >
-            Welcome
-          </h2>
-        )}
-
-        {stage === 'clash' && (
-          <h2
-            key="title-clash"
-            className="font-display text-3xl sm:text-5xl md:text-6xl font-black uppercase chrome-text crimson-text-glow animate-owner-slam mb-4"
-          >
-            Neon Code Studio
-          </h2>
-        )}
-
-        {stage === 'reveal' && (
-          <h2
-            key="title-reveal"
-            className="font-display text-3xl sm:text-5xl md:text-6xl font-black uppercase chrome-text crimson-text-glow animate-owner-slam mb-3 leading-tight"
-            style={{ textWrap: 'balance' }}
-          >
-            Coder Gaurav Goswami
-          </h2>
-        )}
-
+      {/* Sleek 5-second progress bar (no skip button) */}
+      <div className="fixed bottom-0 left-0 right-0 h-[3px] bg-white/12 z-30 pointer-events-none">
         <div
-          className="mx-auto mb-4 h-[2px] w-48 animate-owner-slash"
+          className="h-full"
           style={{
-            background:
-              'linear-gradient(90deg, transparent 0%, #ff2230 30%, #ffffff 50%, #ff2230 70%, transparent 100%)',
+            width: `${progress}%`,
+            background: 'linear-gradient(90deg, #8e0812 0%, #ff2230 65%, #ffffff 100%)',
+            boxShadow: '0 0 14px rgba(255,34,48,0.9)',
           }}
         />
-
-        <p className="text-xs sm:text-sm tracking-[0.06em] text-[#dce0ea] max-w-xl mx-auto mb-2 min-h-[2.2em]">
-          {WELCOME_CAPTIONS[voiceLang]}
-        </p>
-
-        {voiceError && (
-          <p className="text-[11px] text-[#ff6b77] mb-4">{voiceError}</p>
-        )}
-
-        <div className="flex flex-wrap items-center justify-center gap-3 mt-5">
-          {needsTapForAudio && !voiceMuted && (
-            <button
-              type="button"
-              onClick={() => void triggerVoice(voiceLang, true)}
-              className="btn-ref-bar px-5 py-2.5 text-xs border-[#ff3b4a]"
-            >
-              <Volume2 className="w-3.5 h-3.5 text-[#ff4455]" />
-              Play Hero Voice
-            </button>
-          )}
-          <button type="button" onClick={handleEnter} className="btn-ref-crimson px-6 py-2.5 text-xs">
-            <Play className="w-3.5 h-3.5 fill-current" />
-            Enter Studio
-          </button>
-          <button type="button" onClick={handleReplay} className="btn-ref-bar px-4 py-2.5 text-xs">
-            <RotateCcw className="w-3.5 h-3.5" />
-            Replay
-          </button>
-        </div>
       </div>
-
-      {/* Bottom-right Skip Intro */}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          handleEnter();
-        }}
-        className="btn-ref-bar fixed bottom-5 right-5 z-30 px-4 py-2 text-xs"
-      >
-        Skip Intro
-        <FastForward className="w-3.5 h-3.5" />
-      </button>
     </div>
   );
 }
